@@ -1,0 +1,407 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Search, Save, FileText, TestTube, ScanLine, UserPlus, Trash2 } from "lucide-react";
+
+const STORAGE_KEY = "clinic-opd-system-v1";
+
+const emptyPatient = {
+  firstName: "",
+  lastName: "",
+  age: "",
+  nationalId: "",
+  address: "",
+  phone: "",
+  visitDate: new Date().toISOString().slice(0, 10),
+};
+
+const emptyHistory = {
+  chiefComplaint: "",
+  presentIllness: "",
+  allergy: "",
+  underlyingDisease: "",
+  medication: "",
+};
+
+const emptyLab = {
+  cbc: "",
+  fbs: "",
+  bun: "",
+  creatinine: "",
+  note: "",
+};
+
+const emptyXray = {
+  region: "",
+  result: "",
+  impression: "",
+};
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function createEmptyRecord() {
+  return {
+    id: Date.now().toString(),
+    patient: { ...emptyPatient },
+    history: { ...emptyHistory },
+    lab: { ...emptyLab },
+    xray: { ...emptyXray },
+    createdAt: new Date().toLocaleString("th-TH"),
+    updatedAt: new Date().toLocaleString("th-TH"),
+  };
+}
+
+export default function ClinicOpdSystemPrototype() {
+  const [records, setRecords] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState("opd");
+
+  useEffect(() => {
+    const initial = loadData();
+    if (initial.length > 0) {
+      setRecords(initial);
+      setSelectedId(initial[0].id);
+    } else {
+      const starter = [createEmptyRecord()];
+      setRecords(starter);
+      setSelectedId(starter[0].id);
+      saveData(starter);
+    }
+  }, []);
+
+  const selectedRecord = useMemo(
+    () => records.find((r) => r.id === selectedId) || null,
+    [records, selectedId]
+  );
+
+  const filteredRecords = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return records;
+    return records.filter((r) => {
+      const fullName = `${r.patient.firstName} ${r.patient.lastName}`.toLowerCase();
+      return (
+        fullName.includes(q) ||
+        (r.patient.nationalId || "").includes(q) ||
+        (r.patient.phone || "").includes(q)
+      );
+    });
+  }, [records, search]);
+
+  const updateSection = (section, field, value) => {
+    const updated = records.map((r) =>
+      r.id === selectedId
+        ? {
+            ...r,
+            [section]: {
+              ...r[section],
+              [field]: value,
+            },
+            updatedAt: new Date().toLocaleString("th-TH"),
+          }
+        : r
+    );
+    setRecords(updated);
+  };
+
+  const handleSave = () => {
+    saveData(records);
+    alert("บันทึกข้อมูลเรียบร้อยแล้ว");
+  };
+
+  const handleNewRecord = () => {
+    const newRecord = createEmptyRecord();
+    const updated = [newRecord, ...records];
+    setRecords(updated);
+    setSelectedId(newRecord.id);
+    setTab("opd");
+    saveData(updated);
+  };
+
+  const handleDelete = () => {
+    if (!selectedId) return;
+    const ok = window.confirm("ต้องการลบข้อมูลผู้ป่วยรายการนี้ใช่หรือไม่?");
+    if (!ok) return;
+    const updated = records.filter((r) => r.id !== selectedId);
+    setRecords(updated);
+    const nextId = updated[0]?.id ?? null;
+    setSelectedId(nextId);
+    saveData(updated);
+  };
+
+  const renderInput = (label, value, onChange, placeholder = "") => (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">ระบบบันทึกข้อมูลคลินิก</h1>
+            <p className="text-sm text-slate-600">หน้าแรกเป็น OPD Card พร้อมหน้าประวัติ ตรวจเลือด เอกซเรย์ และระบบบันทึกข้อมูล</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleNewRecord} className="rounded-2xl">
+              <UserPlus className="mr-2 h-4 w-4" />
+              เพิ่มผู้ป่วยใหม่
+            </Button>
+            <Button variant="outline" onClick={handleSave} className="rounded-2xl">
+              <Save className="mr-2 h-4 w-4" />
+              บันทึกข้อมูล
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} className="rounded-2xl">
+              <Trash2 className="mr-2 h-4 w-4" />
+              ลบรายการ
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+          <Card className="rounded-2xl shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-lg">ค้นหาและเลือกผู้ป่วย</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <Input
+                  className="pl-9"
+                  placeholder="ค้นหาชื่อ, เลขบัตร, เบอร์โทร"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+
+              <div className="max-h-[580px] space-y-3 overflow-auto pr-1">
+                {filteredRecords.length === 0 ? (
+                  <div className="rounded-xl border border-dashed p-4 text-sm text-slate-500">ไม่พบข้อมูลผู้ป่วย</div>
+                ) : (
+                  filteredRecords.map((record) => {
+                    const active = record.id === selectedId;
+                    return (
+                      <button
+                        key={record.id}
+                        onClick={() => setSelectedId(record.id)}
+                        className={`w-full rounded-2xl border p-4 text-left transition ${
+                          active ? "border-slate-900 bg-slate-100" : "border-slate-200 bg-white hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-semibold">
+                              {(record.patient.firstName || "ยังไม่ระบุชื่อ")} {(record.patient.lastName || "")}
+                            </div>
+                            <div className="text-xs text-slate-500">HN ชั่วคราว: {record.id.slice(-6)}</div>
+                          </div>
+                          <Badge variant="secondary">{record.patient.visitDate || "-"}</Badge>
+                        </div>
+                        <div className="mt-2 text-sm text-slate-600">เลขบัตร: {record.patient.nationalId || "-"}</div>
+                        <div className="text-sm text-slate-600">อัปเดต: {record.updatedAt}</div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl shadow-sm">
+            <CardHeader>
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <CardTitle className="text-xl">แบบบันทึกผู้ป่วย</CardTitle>
+                  <p className="text-sm text-slate-500">กรอกข้อมูลและสลับไปยังประวัติ ตรวจเลือด หรือเอกซเรย์ได้จากแท็บด้านล่าง</p>
+                </div>
+                {selectedRecord && (
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="rounded-2xl">ดูสรุปข้อมูล</Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-3xl rounded-2xl">
+                      <DialogHeader>
+                        <DialogTitle>สรุปข้อมูลผู้ป่วย</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-4 md:grid-cols-2 text-sm">
+                        <SummaryBlock title="ข้อมูล OPD" items={selectedRecord.patient} />
+                        <SummaryBlock title="ประวัติ" items={selectedRecord.history} />
+                        <SummaryBlock title="ผลตรวจเลือด" items={selectedRecord.lab} />
+                        <SummaryBlock title="เอกซเรย์" items={selectedRecord.xray} />
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {!selectedRecord ? (
+                <div className="rounded-xl border border-dashed p-8 text-center text-slate-500">กรุณาเลือกผู้ป่วยหรือเพิ่มรายการใหม่</div>
+              ) : (
+                <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+                  <TabsList className="grid w-full grid-cols-4 rounded-2xl h-auto p-1">
+                    <TabsTrigger value="opd" className="rounded-xl py-2">
+                      <FileText className="mr-2 h-4 w-4" /> OPD Card
+                    </TabsTrigger>
+                    <TabsTrigger value="history" className="rounded-xl py-2">ประวัติ</TabsTrigger>
+                    <TabsTrigger value="lab" className="rounded-xl py-2">
+                      <TestTube className="mr-2 h-4 w-4" /> ตรวจเลือด
+                    </TabsTrigger>
+                    <TabsTrigger value="xray" className="rounded-xl py-2">
+                      <ScanLine className="mr-2 h-4 w-4" /> เอกซเรย์
+                    </TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="opd" className="space-y-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {renderInput("ชื่อ", selectedRecord.patient.firstName, (v) => updateSection("patient", "firstName", v), "เช่น สมชาย")}
+                      {renderInput("นามสกุล", selectedRecord.patient.lastName, (v) => updateSection("patient", "lastName", v), "เช่น ใจดี")}
+                      {renderInput("อายุ", selectedRecord.patient.age, (v) => updateSection("patient", "age", v), "เช่น 35")}
+                      {renderInput("เลขบัตรประชาชน", selectedRecord.patient.nationalId, (v) => updateSection("patient", "nationalId", v), "13 หลัก")}
+                      {renderInput("เบอร์โทร", selectedRecord.patient.phone, (v) => updateSection("patient", "phone", v), "08x-xxx-xxxx")}
+                      {renderInput("วันที่มารับบริการ", selectedRecord.patient.visitDate, (v) => updateSection("patient", "visitDate", v))}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>ที่อยู่</Label>
+                      <Textarea
+                        value={selectedRecord.patient.address}
+                        onChange={(e) => updateSection("patient", "address", e.target.value)}
+                        placeholder="กรอกที่อยู่ผู้ป่วย"
+                        className="min-h-[120px]"
+                      />
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="history" className="space-y-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {renderInput("อาการสำคัญ (Chief Complaint)", selectedRecord.history.chiefComplaint, (v) => updateSection("history", "chiefComplaint", v))}
+                      {renderInput("ประวัติการแพ้ยา/อาหาร", selectedRecord.history.allergy, (v) => updateSection("history", "allergy", v))}
+                      {renderInput("โรคประจำตัว", selectedRecord.history.underlyingDisease, (v) => updateSection("history", "underlyingDisease", v))}
+                      {renderInput("ยาที่ใช้ประจำ", selectedRecord.history.medication, (v) => updateSection("history", "medication", v))}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>ประวัติการเจ็บป่วยปัจจุบัน</Label>
+                      <Textarea
+                        value={selectedRecord.history.presentIllness}
+                        onChange={(e) => updateSection("history", "presentIllness", e.target.value)}
+                        placeholder="บันทึกรายละเอียดประวัติการเจ็บป่วย"
+                        className="min-h-[160px]"
+                      />
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="lab" className="space-y-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {renderInput("CBC", selectedRecord.lab.cbc, (v) => updateSection("lab", "cbc", v), "เช่น Hb 13.2 g/dL")}
+                      {renderInput("FBS", selectedRecord.lab.fbs, (v) => updateSection("lab", "fbs", v), "เช่น 98 mg/dL")}
+                      {renderInput("BUN", selectedRecord.lab.bun, (v) => updateSection("lab", "bun", v))}
+                      {renderInput("Creatinine", selectedRecord.lab.creatinine, (v) => updateSection("lab", "creatinine", v))}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>หมายเหตุผลตรวจเลือด</Label>
+                      <Textarea
+                        value={selectedRecord.lab.note}
+                        onChange={(e) => updateSection("lab", "note", e.target.value)}
+                        placeholder="สรุป/ตีความผลตรวจเลือด"
+                        className="min-h-[140px]"
+                      />
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="xray" className="space-y-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {renderInput("ตำแหน่งที่ตรวจ", selectedRecord.xray.region, (v) => updateSection("xray", "region", v), "เช่น CXR, Knee, L-spine")}
+                      {renderInput("ผลตรวจโดยย่อ", selectedRecord.xray.result, (v) => updateSection("xray", "result", v))}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Impression / รายละเอียดเพิ่มเติม</Label>
+                      <Textarea
+                        value={selectedRecord.xray.impression}
+                        onChange={(e) => updateSection("xray", "impression", e.target.value)}
+                        placeholder="บันทึกรายละเอียดเอกซเรย์"
+                        className="min-h-[160px]"
+                      />
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">ตารางข้อมูลผู้ป่วยทั้งหมด</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ชื่อ-นามสกุล</TableHead>
+                    <TableHead>อายุ</TableHead>
+                    <TableHead>เลขบัตรประชาชน</TableHead>
+                    <TableHead>เบอร์โทร</TableHead>
+                    <TableHead>วันที่มารับบริการ</TableHead>
+                    <TableHead>อัปเดตล่าสุด</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {records.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell>{r.patient.firstName} {r.patient.lastName}</TableCell>
+                      <TableCell>{r.patient.age}</TableCell>
+                      <TableCell>{r.patient.nationalId}</TableCell>
+                      <TableCell>{r.patient.phone}</TableCell>
+                      <TableCell>{r.patient.visitDate}</TableCell>
+                      <TableCell>{r.updatedAt}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function SummaryBlock({ title, items }) {
+  return (
+    <Card className="rounded-2xl">
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {Object.entries(items).map(([key, value]) => (
+          <div key={key} className="grid grid-cols-[120px_1fr] gap-2 border-b pb-2 last:border-b-0">
+            <div className="font-medium text-slate-600">{key}</div>
+            <div>{value || "-"}</div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
